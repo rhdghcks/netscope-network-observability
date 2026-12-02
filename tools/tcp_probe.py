@@ -30,23 +30,27 @@ def measure(host, port, timeout):
     }
 
 
+def insert_sample(db, sample):
+    db.execute("""
+        CREATE TABLE IF NOT EXISTS tcp_probes (
+            id INTEGER PRIMARY KEY,
+            observed_at TEXT NOT NULL,
+            host TEXT NOT NULL,
+            port INTEGER NOT NULL,
+            elapsed_ms REAL NOT NULL,
+            ok INTEGER NOT NULL,
+            error TEXT
+        )
+    """)
+    return db.execute("""
+        INSERT INTO tcp_probes (observed_at, host, port, elapsed_ms, ok, error)
+        VALUES (:observed_at, :host, :port, :elapsed_ms, :ok, :error)
+    """, sample).lastrowid
+
+
 def record(path, sample):
     with closing(sqlite3.connect(path)) as db, db:
-        db.execute("""
-            CREATE TABLE IF NOT EXISTS tcp_probes (
-                id INTEGER PRIMARY KEY,
-                observed_at TEXT NOT NULL,
-                host TEXT NOT NULL,
-                port INTEGER NOT NULL,
-                elapsed_ms REAL NOT NULL,
-                ok INTEGER NOT NULL,
-                error TEXT
-            )
-        """)
-        db.execute("""
-            INSERT INTO tcp_probes (observed_at, host, port, elapsed_ms, ok, error)
-            VALUES (:observed_at, :host, :port, :elapsed_ms, :ok, :error)
-        """, sample)
+        insert_sample(db, sample)
 
 
 def main():
