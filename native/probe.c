@@ -72,16 +72,27 @@ done:
 int ns_measure(const char *host, int port, int timeout_ms, ns_sample *sample) {
     struct addrinfo hints = {0}, *addresses = NULL;
     char service[6];
-    time_t now = time(NULL);
+    struct timespec wall;
     struct tm utc;
+    if (!host || !*host || !sample || port < 1 || port > 65535 || timeout_ms < 1) return -1;
     memset(sample, 0, sizeof(*sample));
+    if (timespec_get(&wall, TIME_UTC) != TIME_UTC) return -1;
+    time_t now = wall.tv_sec;
 #ifdef _WIN32
     WSADATA data;
     if (gmtime_s(&utc, &now) != 0 || WSAStartup(MAKEWORD(2,2), &data) != 0) return -1;
 #else
     if (!gmtime_r(&now, &utc)) return -1;
 #endif
-    strftime(sample->observed_at, sizeof(sample->observed_at), "%Y-%m-%dT%H:%M:%S.000+00:00", &utc);
+    char seconds[24];
+    if (!strftime(seconds, sizeof(seconds), "%Y-%m-%dT%H:%M:%S", &utc)) {
+#ifdef _WIN32
+        WSACleanup();
+#endif
+        return -1;
+    }
+    snprintf(sample->observed_at, sizeof(sample->observed_at), "%s.%03d+00:00",
+             seconds, (int)(wall.tv_nsec / 1000000));
     snprintf(service, sizeof(service), "%d", port);
     hints.ai_family = AF_UNSPEC;
     hints.ai_socktype = SOCK_STREAM;
