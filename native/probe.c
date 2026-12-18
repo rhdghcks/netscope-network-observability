@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
+#include <math.h>
 #include <sqlite3.h>
 #ifdef _WIN32
 #include <winsock2.h>
@@ -116,6 +117,13 @@ int ns_measure(const char *host, int port, int timeout_ms, ns_sample *sample) {
 int ns_record(const char *path, const char *host, int port, const ns_sample *sample) {
     sqlite3 *db = NULL;
     sqlite3_stmt *stmt = NULL;
+    if (!path || !*path || !host || !*host || !sample || port < 1 || port > 65535 ||
+        (sample->ok != 0 && sample->ok != 1) ||
+        !isfinite(sample->elapsed_ms) || sample->elapsed_ms < 0 ||
+        !sample->observed_at[0] ||
+        !memchr(sample->observed_at, '\0', sizeof(sample->observed_at)) ||
+        (!sample->ok && !memchr(sample->error, '\0', sizeof(sample->error))))
+        return SQLITE_MISUSE;
     int rc = sqlite3_open(path, &db);
     if (rc != SQLITE_OK) goto done;
     sqlite3_busy_timeout(db, 5000);
