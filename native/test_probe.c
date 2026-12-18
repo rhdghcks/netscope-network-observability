@@ -51,6 +51,21 @@ int main(void) {
     CHECK(strcmp(success.observed_at + 23, "+00:00") == 0);
     const char *path = "native-test-history.sqlite3";
     remove(path);
+    CHECK(ns_record(NULL, "127.0.0.1", port, &success) == SQLITE_MISUSE);
+    CHECK(ns_record(path, NULL, port, &success) == SQLITE_MISUSE);
+    CHECK(ns_record(path, "127.0.0.1", port, NULL) == SQLITE_MISUSE);
+    CHECK(ns_record(path, "127.0.0.1", 0, &success) == SQLITE_MISUSE);
+    ns_sample invalid = success;
+    invalid.elapsed_ms = -1;
+    CHECK(ns_record(path, "127.0.0.1", port, &invalid) == SQLITE_MISUSE);
+    invalid = success;
+    invalid.ok = 2;
+    CHECK(ns_record(path, "127.0.0.1", port, &invalid) == SQLITE_MISUSE);
+    invalid = success;
+    memset(invalid.observed_at, 'x', sizeof(invalid.observed_at));
+    CHECK(ns_record(path, "127.0.0.1", port, &invalid) == SQLITE_MISUSE);
+    FILE *unexpected = fopen(path, "rb");
+    CHECK(unexpected == NULL);
     sqlite3 *db;
     CHECK(sqlite3_open(path, &db) == SQLITE_OK);
     CHECK(sqlite3_exec(db, "CREATE TABLE tcp_probes(id INTEGER PRIMARY KEY, observed_at TEXT NOT NULL,"
