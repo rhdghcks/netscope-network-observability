@@ -18,3 +18,5 @@ The existing tcp_probes table is reused without schema changes. Exit codes: 0 fo
 The Python implementation remains a reference until the native monitor and summary reach feature parity. Do not run both collectors unintentionally against the same target.
 
 The storage API rejects invalid arguments, non-finite or negative durations, invalid success flags, and unterminated sample strings before opening the database. Invalid input returns `SQLITE_MISUSE` without creating a database file.
+
+The storage API propagates SQLite busy-timeout setup and insert errors. Regression tests cover non-finite durations, unterminated failure diagnostics, and an insert rejected by a trigger followed by successful writes. A rejected insert must not add a sample or prevent later writes.
