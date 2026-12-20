@@ -2,6 +2,7 @@
 #include <sqlite3.h>
 #include <stdio.h>
 #include <string.h>
+#include <math.h>
 #ifdef _WIN32
 #include <winsock2.h>
 typedef SOCKET sock;
@@ -59,6 +60,16 @@ int main(void) {
     invalid.elapsed_ms = -1;
     CHECK(ns_record(path, "127.0.0.1", port, &invalid) == SQLITE_MISUSE);
     invalid = success;
+    invalid.elapsed_ms = NAN;
+    CHECK(ns_record(path, "127.0.0.1", port, &invalid) == SQLITE_MISUSE);
+    invalid.elapsed_ms = INFINITY;
+    CHECK(ns_record(path, "127.0.0.1", port, &invalid) == SQLITE_MISUSE);
+    invalid.elapsed_ms = -INFINITY;
+    CHECK(ns_record(path, "127.0.0.1", port, &invalid) == SQLITE_MISUSE);
+    invalid = failure;
+    memset(invalid.error, 'x', sizeof(invalid.error));
+    CHECK(ns_record(path, "127.0.0.1", port, &invalid) == SQLITE_MISUSE);
+    invalid = success;
     invalid.ok = 2;
     CHECK(ns_record(path, "127.0.0.1", port, &invalid) == SQLITE_MISUSE);
     invalid = success;
@@ -71,6 +82,10 @@ int main(void) {
     CHECK(sqlite3_exec(db, "CREATE TABLE tcp_probes(id INTEGER PRIMARY KEY, observed_at TEXT NOT NULL,"
         "host TEXT NOT NULL, port INTEGER NOT NULL, elapsed_ms REAL NOT NULL, ok INTEGER NOT NULL,error TEXT);"
         "INSERT INTO tcp_probes VALUES(1,'old','legacy',443,1,1,NULL);", NULL, NULL, NULL) == SQLITE_OK);
+    CHECK(sqlite3_exec(db, "CREATE TRIGGER reject_probe BEFORE INSERT ON tcp_probes "
+        "BEGIN SELECT RAISE(ABORT, 'test rejection'); END;", NULL, NULL, NULL) == SQLITE_OK);
+    CHECK(ns_record(path, "127.0.0.1", port, &success) == SQLITE_CONSTRAINT);
+    CHECK(sqlite3_exec(db, "DROP TRIGGER reject_probe", NULL, NULL, NULL) == SQLITE_OK);
     sqlite3_close(db);
     CHECK(ns_record(path, "127.0.0.1", port, &failure) == SQLITE_OK);
     CHECK(ns_record(path, "127.0.0.1", port, &success) == SQLITE_OK);
