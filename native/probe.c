@@ -126,7 +126,8 @@ int ns_record(const char *path, const char *host, int port, const ns_sample *sam
         return SQLITE_MISUSE;
     int rc = sqlite3_open(path, &db);
     if (rc != SQLITE_OK) goto done;
-    sqlite3_busy_timeout(db, 5000);
+    rc = sqlite3_busy_timeout(db, 5000);
+    if (rc != SQLITE_OK) goto done;
     rc = sqlite3_exec(db, "CREATE TABLE IF NOT EXISTS tcp_probes ("
         "id INTEGER PRIMARY KEY, observed_at TEXT NOT NULL, host TEXT NOT NULL,"
         "port INTEGER NOT NULL, elapsed_ms REAL NOT NULL, ok INTEGER NOT NULL, error TEXT)", NULL, NULL, NULL);
